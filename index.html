@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>青山镍事件风险传导模拟器</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --panel-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --danger-bg: #fef2f2;
+            --warning-bg: #fffbeb;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background: var(--panel-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 30px;
+        }
+
+        h2 {
+            text-align: center;
+            margin-top: 0;
+            color: var(--text-main);
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 15px;
+        }
+
+        /* Controls Section */
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--bg);
+            border-radius: 8px;
+        }
+
+        .control-group label {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .control-group span {
+            color: var(--primary);
+            font-size: 1.1em;
+        }
+
+        input[type=range] {
+            width: 100%;
+            accent-color: var(--primary);
+        }
+
+        /* Stages Section */
+        .stages {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stage-card {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .stage-title {
+            font-size: 0.9em;
+            font-weight: bold;
+            color: var(--text-muted);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .stage-title::before {
+            content: "";
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            margin-right: 8px;
+        }
+
+        .data-row {
+            margin-bottom: 8px;
+            font-size: 0.9em;
+        }
+        .data-value {
+            font-size: 1.4em;
+            font-weight: bold;
+            display: block;
+            margin-top: 5px;
+        }
+
+        /* Dynamic States */
+        .stage-card.active-warning {
+            border-color: var(--warning);
+            background-color: var(--warning-bg);
+        }
+        .stage-card.active-warning .stage-title::before { background: var(--warning); }
+        .stage-card.active-warning .data-value { color: var(--warning); }
+
+        .stage-card.active-danger {
+            border-color: var(--danger);
+            background-color: var(--danger-bg);
+        }
+        .stage-card.active-danger .stage-title::before { background: var(--danger); }
+        .stage-card.active-danger .data-value { color: var(--danger); }
+
+        .stage-card.active-critical {
+            border-color: var(--danger);
+            background-color: var(--danger-bg);
+            animation: pulse-danger 1.5s infinite;
+        }
+        .stage-card.active-critical .stage-title::before { background: var(--danger); }
+        .stage-card.active-critical .data-value { color: var(--danger); }
+
+        @keyframes pulse-danger {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* Summary Section */
+        .summary {
+            text-align: center;
+            padding: 15px;
+            font-size: 1.1em;
+            font-weight: bold;
+            border-radius: 8px;
+            background: var(--bg);
+            color: var(--text-main);
+            transition: all 0.3s;
+        }
+        .summary.danger-mode {
+            background: var(--danger);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>青山“伦镍”事件：金融风险传导模拟器</h2>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>
+                伦镍即期价格 (美元/吨)
+                <span id="price-display">30,000</span>
+            </label>
+            <input type="range" id="price-slider" min="20000" max="120000" step="1000" value="30000">
+        </div>
+        <div class="control-group">
+            <label>
+                交易所保证金比例 (%)
+                <span id="margin-display">5%</span>
+            </label>
+            <input type="range" id="margin-slider" min="5" max="30" step="1" value="5">
+        </div>
+    </div>
+
+    <div class="stages">
+        <div class="stage-card">
+            <div class="stage-title">阶段一：战略偏差</div>
+            <div class="data-row">空头敞口<span class="data-value" style="color:var(--text-main)">200,000 吨</span></div>
+            <div class="data-row">可用现金储备<span class="data-value" style="color:var(--text-main)">10.00 亿美元</span></div>
+        </div>
+
+        <div class="stage-card" id="stage-market">
+            <div class="stage-title">阶段二：市场风险</div>
+            <div class="data-row">账面浮动亏损<span class="data-value" id="val-loss">0.00 亿美元</span></div>
+            <div style="font-size: 0.8em; color: var(--text-muted); margin-top:10px;">当价格脱离基本面暴涨，交叉套保失效，敞口暴露。</div>
+        </div>
+
+        <div class="stage-card" id="stage-liquidity">
+            <div class="stage-title">阶段三：流动性风险</div>
+            <div class="data-row">需追加保证金<span class="data-value" id="val-req-margin">3.00 亿美元</span></div>
+            <div class="data-row" style="margin-top:10px;">流动资金缺口<span class="data-value" id="val-shortfall">0.00 亿美元</span></div>
+        </div>
+
+        <div class="stage-card" id="stage-credit">
+            <div class="stage-title">阶段四：信用风险</div>
+            <div class="data-row" id="text-credit-status" style="font-weight: bold; line-height: 1.5; margin-top: 10px;">
+                资金充裕<br>无违约风险
+            </div>
+        </div>
+    </div>
+
+    <div class="summary" id="summary-banner">
+        常态波动，风险可控
+    </div>
+</div>
+
+<script>
+    // Constants
+    const POSITION = 200000; // 20万吨
+    const BASE_PRICE = 30000; // 基准价 3万美元
+    const CASH_RESERVE = 1000000000; // 10亿美元
+
+    // DOM Elements
+    const priceSlider = document.getElementById('price-slider');
+    const marginSlider = document.getElementById('margin-slider');
+    const priceDisplay = document.getElementById('price-display');
+    const marginDisplay = document.getElementById('margin-display');
+    
+    const valLoss = document.getElementById('val-loss');
+    const valReqMargin = document.getElementById('val-req-margin');
+    const valShortfall = document.getElementById('val-shortfall');
+    const textCreditStatus = document.getElementById('text-credit-status');
+    const summaryBanner = document.getElementById('summary-banner');
+
+    const stageMarket = document.getElementById('stage-market');
+    const stageLiquidity = document.getElementById('stage-liquidity');
+    const stageCredit = document.getElementById('stage-credit');
+
+    // Number formatter for Billions (亿美元)
+    function formatBillion(number) {
+        return (number / 100000000).toFixed(2) + ' 亿美元';
+    }
+
+    function updateSimulation() {
+        // Read values
+        const price = parseInt(priceSlider.value);
+        const marginRate = parseInt(marginSlider.value) / 100;
+
+        // Update displays
+        priceDisplay.innerText = price.toLocaleString();
+        marginDisplay.innerText = (marginRate * 100) + '%';
+
+        // Calculations
+        const loss = Math.max(0, (price - BASE_PRICE) * POSITION);
+        const reqMargin = price * POSITION * marginRate;
+        const shortfall = Math.max(0, reqMargin - CASH_RESERVE);
+
+        // Update text values
+        valLoss.innerText = formatBillion(loss);
+        valReqMargin.innerText = formatBillion(reqMargin);
+        valShortfall.innerText = formatBillion(shortfall);
+
+        // Reset classes
+        stageMarket.className = 'stage-card';
+        stageLiquidity.className = 'stage-card';
+        stageCredit.className = 'stage-card';
+        summaryBanner.className = 'summary';
+
+        // Logic & Visual Feedback
+        // Stage 2: Market Risk
+        if (price > 40000) {
+            stageMarket.classList.add('active-warning');
+        }
+
+        // Stage 3 & 4 & Summary: Liquidity & Credit
+        if (shortfall > 0) {
+            stageLiquidity.classList.add('active-danger');
+            
+            if (shortfall > 2000000000) { // 缺口大于20亿美元
+                stageCredit.classList.add('active-critical');
+                textCreditStatus.innerHTML = "触发强平红线！<br>面临信用违约与<br>资金链断裂";
+                summaryBanner.classList.add('danger-mode');
+                summaryBanner.innerText = "🚨 发生史诗级逼空，流动性枯竭，系统性信用危机爆发！";
+            } else {
+                stageCredit.classList.add('active-warning');
+                textCreditStatus.innerHTML = "流动性承压<br>违约风险上升";
+                summaryBanner.innerText = "警告：需紧急筹措过桥资金补足保证金";
+            }
+        } else {
+            textCreditStatus.innerHTML = "资金充裕<br>暂无违约风险";
+            if (price > 40000) {
+                summaryBanner.innerText = "价格异常波动，但流动性尚可覆盖";
+            } else {
+                summaryBanner.innerText = "常态波动，风险可控";
+            }
+        }
+    }
+
+    // Event Listeners
+    priceSlider.addEventListener('input', updateSimulation);
+    marginSlider.addEventListener('input', updateSimulation);
+
+    // Initial call
+    updateSimulation();
+</script>
+
+</body>
+</html>
